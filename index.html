@@ -358,6 +358,8 @@
         let timer;
         let totalSeconds = 0;
         let remainingSeconds = 0;
+        let startTime = 0;
+        let pausedTime = 0;
         let isRunning = false;
         let isInterval = false;
         let sessionCount = 0;
@@ -472,22 +474,30 @@
                 // 使用当前保存的背景色，不重置为默认色
                 document.body.style.background = currentBgColor;
                 
+                // 记录开始时间
+                startTime = Date.now() - (pausedTime || 0);
+                pausedTime = 0;
+                
                 timer = setInterval(() => {
-                    if (remainingSeconds > 0) {
-                        remainingSeconds--;
-                        updateTimerDisplay();
-                        updateProgressBar();
-                        
-                        // 最后10秒添加警告效果
-                        if (remainingSeconds <= 10) {
-                            timerDisplay.classList.add('warning');
-                        }
-                        
-                        // 最后5秒背景直接变红
-                        if (remainingSeconds <= 5) {
-                            document.body.style.background = 'linear-gradient(135deg, #f56565 0%, #c53030 100%)';
-                        }
-                    } else {
+                    // 计算准确的剩余时间
+                    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                    remainingSeconds = Math.max(0, totalSeconds - elapsed);
+                    
+                    updateTimerDisplay();
+                    updateProgressBar();
+                    
+                    // 最后10秒添加警告效果
+                    if (remainingSeconds <= 10) {
+                        timerDisplay.classList.add('warning');
+                    }
+                    
+                    // 最后5秒背景直接变红
+                    if (remainingSeconds <= 5) {
+                        document.body.style.background = 'linear-gradient(135deg, #f56565 0%, #c53030 100%)';
+                    }
+                    
+                    // 检查是否完成
+                    if (remainingSeconds <= 0) {
                         timerComplete();
                     }
                 }, 1000);
@@ -502,6 +512,11 @@
                 pauseBtn.classList.add('hidden');
                 startBtn.classList.remove('hidden');
                 startBtn.innerHTML = '<i class="fa fa-play mr-2"></i> 继续';
+                
+                // 记录暂停时已过去的时间
+                if (isRunning === false && startTime) {
+                    pausedTime = Date.now() - startTime;
+                }
             }
         }
         
@@ -514,13 +529,19 @@
             startBtn.innerHTML = '<i class="fa fa-play mr-2"></i> 开始';
             timerDisplay.classList.remove('warning');
             
+            // 重置时间相关变量
+            startTime = 0;
+            pausedTime = 0;
+            
             // 重置为当前输入的时间
             const hours = parseInt(hoursInput.value) || 0;
             const minutes = parseInt(minutesInput.value) || 0;
             const seconds = parseInt(secondsInput.value) || 0;
             
-            remainingSeconds = hours * 3600 + minutes * 60 + seconds;
+            totalSeconds = hours * 3600 + minutes * 60 + seconds;
+            remainingSeconds = totalSeconds;
             updateTimerDisplay();
+            updateProgressBar();
         }
         
         // 计时器完成
@@ -531,6 +552,10 @@
             startBtn.classList.remove('hidden');
             startBtn.innerHTML = '<i class="fa fa-play mr-2"></i> 开始';
             timerDisplay.classList.remove('warning');
+            
+            // 重置时间相关变量
+            startTime = 0;
+            pausedTime = 0;
             
             // 添加完成动画
             document.body.classList.add('success-flash');
@@ -789,10 +814,10 @@
         // 开始间隔时间
         function startInterval(intervalSeconds) {
             isInterval = true;
-            remainingSeconds = intervalSeconds;
+            const intervalStartTime = Date.now();
             
             // 更新显示为间隔时间
-            timerDisplay.textContent = `REST: ${pad(remainingSeconds)}`;
+            timerDisplay.textContent = `REST: ${pad(intervalSeconds)}`;
             timerDisplay.classList.add('text-yellow-400');
             
             // 显示暂停按钮，隐藏开始按钮
@@ -802,10 +827,13 @@
             
             // 开始间隔计时器
             timer = setInterval(() => {
-                if (remainingSeconds > 0) {
-                    remainingSeconds--;
-                    timerDisplay.textContent = `REST: ${pad(remainingSeconds)}`;
-                } else {
+                // 计算准确的剩余间隔时间
+                const elapsed = Math.floor((Date.now() - intervalStartTime) / 1000);
+                const remainingInterval = Math.max(0, intervalSeconds - elapsed);
+                
+                timerDisplay.textContent = `REST: ${pad(remainingInterval)}`;
+                
+                if (remainingInterval <= 0) {
                     endInterval();
                 }
             }, 1000);
